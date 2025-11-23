@@ -13,37 +13,50 @@
     {% include 'main/navbar.html' %}
     <div id="channel-banner">
       <h1>/{{name}}/ - {{desc}}</h1>
-      <h3 id="make-thread" class="text-center"><a href="#">[Make Thread]</a></h3>
-      <div id="post-thread-form" style="display: none">
-	<form action="{% url 'create-thread' name %}" method="post">
-	  {% csrf_token %}
-	  <fieldset>
-	    <legend><a id="close-form" href="#">[Close]</a> - Create Thread</legend>
-	    <label for="name">Name:</label>
-	    <input type="text" id="name-field" name="name"><br>
-	    <label for="title">Title:</label>
-	    <input type="text" id="title-field" name="title"><br>
-	    <label for="content">Content:</label>
-	    <textarea id="content-field" name="content"></textarea><br>
-	    <label for="file">File:</label>
-	    <input type="file" id="file-field" name="file"><br>
-	  </fieldset>
-	  <input type="submit" id="submit-button" value="Submit">
-	</form>
-      </div>
+      {% if is_locked %}
+        <p class="channel-locked">This channel is locked. New threads cannot be created.</p>
+      {% else %}
+        <h3 id="make-thread" class="text-center"><a href="#">[Make Thread]</a></h3>
+        <div id="post-thread-form" style="display: none">
+          <form action="{% url 'create-thread' name %}" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <fieldset>
+              <legend><a id="close-form" href="#">[Close]</a> - Create Thread</legend>
+              <label for="name">Name:</label>
+              <input type="text" id="name-field" name="name" placeholder="Anonymous"><br>
+              <label for="title">Title:</label>
+              <input type="text" id="title-field" name="title" required><br>
+              <label for="content">Content:</label>
+              <textarea id="content-field" name="content" required></textarea><br>
+              <label for="file">File:</label>
+              <input type="file" id="file-field" name="file"><br>
+            </fieldset>
+            <input type="submit" id="submit-button" value="Submit">
+          </form>
+        </div>
+      {% endif %}
     </div>
     <div id="threads-container">
       {% for thread in threads %}
-      <div class="thread">
-	<a href="/{{name}}/thread/{{thread.id}}">
-	<img src="{% static 'main/images/circle.png' %}" class="thread-thumbnail" alt="circle"/>
-	</a><br>
-	<a href="/{{name}}/thread/{{thread.id}}">
-	  {{thread.title}}
-	</a><br>
-	By {{thread.author}}<br>
-	{{thread.content}}
+      <div class="thread {% if thread.is_pinned %}pinned{% endif %} {% if thread.is_locked %}locked{% endif %}">
+        <a href="/{{name}}/thread/{{thread.id}}">
+          {% if thread.file %}
+            <img src="{{ thread.file.url }}" class="thread-thumbnail" alt=""/>
+          {% else %}
+            <img src="{% static 'main/images/circle.png' %}" class="thread-thumbnail" alt="circle"/>
+          {% endif %}
+        </a><br>
+        <a href="/{{name}}/thread/{{thread.id}}">
+          {% if thread.is_pinned %}<span class="badge pinned">Pinned</span>{% endif %}
+          {% if thread.is_locked %}<span class="badge locked">Locked</span>{% endif %}
+          {{thread.title}}
+        </a><br>
+        By {{ thread.get_author_display }}<br>
+        <span class="thread-replies">{{ thread.reply_count }} replies</span><br>
+        {{thread.content|truncatechars:200}}
       </div>
+      {% empty %}
+      <p class="no-threads">No threads yet. Be the first to create one!</p>
       {% endfor %}
     </div>
     <script src="{% static 'main/dynamic.js' %}"></script>

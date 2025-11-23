@@ -1,19 +1,184 @@
 {% load static %}
+<!DOCTYPE html>
 <html>
   <head>
-    <title>Backchan</title>
+    <title>Moderation Panel - Backchannel</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap.min.css' %}">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap-grid.min.css' %}">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap-reboot.min.css' %}">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap-utilities.min.css' %}">
     <link rel="stylesheet" href="{% static 'main/style.css' %}">
+    <style id="style-mode"></style>
   </head>
   <body>
-    <h1>Mod Panel</h1>
-    <p>For User: {{ user_id }}</p>
-    <script src="{% static 'main/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+    {% include 'main/navbar.html' %}
+    <div class="mod-container">
+      <h1>Moderation Panel</h1>
+      <p>Logged in as: <strong>{{ user.username }}</strong> ({{ profile.get_role_display }})</p>
+
+      <div class="mod-section">
+        <h2>Recent Threads</h2>
+        <table class="mod-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Title</th>
+              <th>Author</th>
+              <th>Channel</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for thread in threads %}
+            <tr>
+              <td>{{ thread.id }}</td>
+              <td><a href="/{{ thread.channel.channel_name }}/thread/{{ thread.id }}/">{{ thread.title|truncatechars:30 }}</a></td>
+              <td>{{ thread.get_author_display }}</td>
+              <td>/{{ thread.channel.channel_name }}/</td>
+              <td>{{ thread.date|date:"Y-m-d H:i" }}</td>
+              <td>
+                {% if thread.is_pinned %}<span class="badge pinned">Pinned</span>{% endif %}
+                {% if thread.is_locked %}<span class="badge locked">Locked</span>{% endif %}
+              </td>
+              <td class="mod-actions">
+                <form action="{% url 'mod-delete-thread' thread.id %}" method="post" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="Moderation action">
+                  <button type="submit" class="btn-small btn-danger" onclick="return confirm('Delete this thread?')">Delete</button>
+                </form>
+                <form action="{% url 'mod-lock-thread' thread.id %}" method="post" style="display:inline;">
+                  {% csrf_token %}
+                  {% if thread.is_locked %}
+                    <input type="hidden" name="action" value="unlock">
+                    <button type="submit" class="btn-small">Unlock</button>
+                  {% else %}
+                    <input type="hidden" name="action" value="lock">
+                    <button type="submit" class="btn-small">Lock</button>
+                  {% endif %}
+                </form>
+                <form action="{% url 'mod-pin-thread' thread.id %}" method="post" style="display:inline;">
+                  {% csrf_token %}
+                  {% if thread.is_pinned %}
+                    <input type="hidden" name="action" value="unpin">
+                    <button type="submit" class="btn-small">Unpin</button>
+                  {% else %}
+                    <input type="hidden" name="action" value="pin">
+                    <button type="submit" class="btn-small">Pin</button>
+                  {% endif %}
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7">No threads to display.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mod-section">
+        <h2>Recent Posts</h2>
+        <table class="mod-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Content</th>
+              <th>Author</th>
+              <th>Thread</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for post in posts %}
+            <tr>
+              <td>{{ post.id }}</td>
+              <td>{{ post.content|truncatechars:50 }}</td>
+              <td>{{ post.get_author_display }}</td>
+              <td><a href="/{{ post.thread.channel.channel_name }}/thread/{{ post.thread.id }}/">{{ post.thread.title|truncatechars:20 }}</a></td>
+              <td>{{ post.date|date:"Y-m-d H:i" }}</td>
+              <td class="mod-actions">
+                <form action="{% url 'mod-delete-post' post.id %}" method="post" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="reason" value="Moderation action">
+                  <button type="submit" class="btn-small btn-danger" onclick="return confirm('Delete this post?')">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6">No posts to display.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mod-section">
+        <h2>Recent Moderation Actions</h2>
+        <table class="mod-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Moderator</th>
+              <th>Action</th>
+              <th>Target</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for action in recent_actions %}
+            <tr>
+              <td>{{ action.created_at|date:"Y-m-d H:i" }}</td>
+              <td>{{ action.moderator.username|default:"Unknown" }}</td>
+              <td>{{ action.get_action_type_display }}</td>
+              <td>
+                {% if action.target_user %}User: {{ action.target_user.username }}{% endif %}
+                {% if action.target_thread %}Thread: {{ action.target_thread.title|truncatechars:20 }}{% endif %}
+                {% if action.target_post %}Post #{{ action.target_post.id }}{% endif %}
+              </td>
+              <td>{{ action.reason|truncatechars:50|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5">No moderation actions yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if is_admin %}
+      <div class="mod-section">
+        <h2>Ban User</h2>
+        <form action="" method="post" class="ban-form" id="ban-user-form">
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="target_user_id">User ID:</label>
+            <input type="number" name="target_user_id" id="target_user_id" required>
+          </div>
+          <div class="form-group">
+            <label for="ban_reason">Reason:</label>
+            <textarea name="reason" id="ban_reason" rows="2" required></textarea>
+          </div>
+          <div class="form-group">
+            <label for="ban_duration">Duration (days, leave empty for permanent):</label>
+            <input type="number" name="duration_days" id="ban_duration" min="1" max="365">
+          </div>
+          <button type="submit" class="btn btn-danger">Ban User</button>
+        </form>
+        <script>
+          document.getElementById('ban-user-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            var userId = document.getElementById('target_user_id').value;
+            this.action = '/mod/user/' + userId + '/ban/';
+            this.submit();
+          });
+        </script>
+      </div>
+      {% endif %}
+    </div>
     <script src="{% static 'main/dynamic.js' %}"></script>
   </body>
 </html>

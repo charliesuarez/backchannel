@@ -1,19 +1,67 @@
 {% load static %}
+<!DOCTYPE html>
 <html>
   <head>
-    <title>Backchan</title>
+    <title>User Settings - Backchannel</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap.min.css' %}">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap-grid.min.css' %}">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap-reboot.min.css' %}">
-    <link rel="stylesheet" href="{% static 'main/bootstrap/css/bootstrap-utilities.min.css' %}">
     <link rel="stylesheet" href="{% static 'main/style.css' %}">
+    <style id="style-mode"></style>
   </head>
   <body>
-    <h1>User Settings</h1>
-    <p>For User: {{ user_id }}</p>
-    <script src="{% static 'main/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+    {% include 'main/navbar.html' %}
+    <div class="settings-container">
+      <h1>User Settings</h1>
+      <p>Account: <strong>{{ settings_user.username }}</strong></p>
+
+      <form method="post" class="settings-form">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="id_email">Email:</label>
+          <input type="email" name="email" id="id_email" value="{{ form.email.value|default:'' }}" required>
+        </div>
+        <div class="form-group">
+          <label for="id_display_name">Display Name:</label>
+          <input type="text" name="display_name" id="id_display_name" value="{{ form.instance.display_name|default:'' }}" maxlength="100">
+          <small>This will be shown instead of your username on posts.</small>
+        </div>
+        <div class="form-group">
+          <label for="id_bio">Bio:</label>
+          <textarea name="bio" id="id_bio" rows="4" maxlength="500">{{ form.instance.bio|default:'' }}</textarea>
+        </div>
+        <div class="form-group">
+          <label for="id_theme_preference">Theme Preference:</label>
+          <select name="theme_preference" id="id_theme_preference">
+            <option value="light" {% if form.instance.theme_preference == 'light' %}selected{% endif %}>Light</option>
+            <option value="dark" {% if form.instance.theme_preference == 'dark' %}selected{% endif %}>Dark</option>
+          </select>
+        </div>
+        {% if form.errors %}
+          <div class="form-errors">
+            {% for field in form %}
+              {% for error in field.errors %}
+                <p class="error">{{ field.label }}: {{ error }}</p>
+              {% endfor %}
+            {% endfor %}
+          </div>
+        {% endif %}
+        <button type="submit" class="btn">Save Settings</button>
+      </form>
+
+      <div class="account-info">
+        <h3>Account Information</h3>
+        <p>Member since: {{ profile.created_at|date:"F j, Y" }}</p>
+        <p>Role: {{ profile.get_role_display }}</p>
+        {% if profile.is_banned %}
+          <p class="banned-notice">Your account is currently banned. Reason: {{ profile.ban_reason }}</p>
+          {% if profile.banned_until %}
+            <p>Ban expires: {{ profile.banned_until|date:"F j, Y H:i" }}</p>
+          {% else %}
+            <p>This is a permanent ban.</p>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
     <script src="{% static 'main/dynamic.js' %}"></script>
   </body>
 </html>

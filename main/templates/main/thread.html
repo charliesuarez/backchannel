@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>{{name}} - Thread {{thread.thread_id}}</title>
+    <title>{{name}} - {{thread.title}}</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="{% static 'main/style.css' %}">
@@ -12,58 +12,70 @@
     {% include 'main/navbar.html' %}
     <div id="channel-banner">
       <h1>/{{name}}/ - {{desc}}</h1>
-      <h3 id="make-thread" class="text-center"><a href="#">[Reply to Thread]</a></h3>
-      <div id="post-thread-form" style="display: none">
-	<form action="{% url 'create-post' name thread.id %}" method="post">
-	  {% csrf_token %}
-	  <fieldset>
-	    <legend><a id="close-form" href="#">[Close]</a> - Create Post</legend>
-	    <label for="name">Name:</label>
-	    <input type="text" id="name-field" name="name"><br>
-	    <label for="title">Title:</label>
-	    <input type="text" id="title-field" name="title"><br>
-	    <label for="content">Content:</label>
-	    <textarea id="content-field" name="content"></textarea><br>
-	    <label for="file">File:</label>
-	    <input type="file" id="file-field" name="file"><br>
-	  </fieldset>
-	  <input type="submit" id="submit-button" value="Submit">
-	</form>
-      </div>
+      {% if is_locked %}
+        <p class="thread-locked">This thread is locked. No new replies can be posted.</p>
+      {% else %}
+        <h3 id="make-thread" class="text-center"><a href="#">[Reply to Thread]</a></h3>
+        <div id="post-thread-form" style="display: none">
+          <form action="{% url 'create-post' name thread.id %}" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <fieldset>
+              <legend><a id="close-form" href="#">[Close]</a> - Create Post</legend>
+              <label for="name">Name:</label>
+              <input type="text" id="name-field" name="name" placeholder="Anonymous"><br>
+              <label for="title">Title:</label>
+              <input type="text" id="title-field" name="title"><br>
+              <label for="content">Content:</label>
+              <textarea id="content-field" name="content" required></textarea><br>
+              <label for="file">File:</label>
+              <input type="file" id="file-field" name="file"><br>
+            </fieldset>
+            <input type="submit" id="submit-button" value="Submit">
+          </form>
+        </div>
+      {% endif %}
     </div>
     <div class="posts-container">
-      <div id="initial-thread">
-	<img src="{% static 'main/images/circle.png' %}" class="post-thumbnail" alt=""/>
-	<div class="post-content">
-	  <div class="post-info">
-	    <b>
-	      <span class="post-title">{{thread.title}};</span>
-	      <span class="post-author">By {{thread.author}};</span>
-	    </b>
-	    <span class="post-date">Posted on {{thread.date}};</span>
-	    <span class="post-id">Po. {{thread.id}}</span>
-	  </div>
-	  <div class="post-text">{{thread.content|linebreaks}}</div>
-	</div>
+      <div id="initial-thread" class="{% if thread.is_pinned %}pinned{% endif %}">
+        {% if thread.file %}
+          <img src="{{ thread.file.url }}" class="post-thumbnail" alt=""/>
+        {% else %}
+          <img src="{% static 'main/images/circle.png' %}" class="post-thumbnail" alt=""/>
+        {% endif %}
+        <div class="post-content">
+          <div class="post-info">
+            <b>
+              {% if thread.is_pinned %}<span class="badge pinned">Pinned</span>{% endif %}
+              {% if thread.is_locked %}<span class="badge locked">Locked</span>{% endif %}
+              <span class="post-title">{{ thread.title }};</span>
+              <span class="post-author">By {{ thread.get_author_display }};</span>
+            </b>
+            <span class="post-date">Posted on {{ thread.date }};</span>
+            <span class="post-id">No. {{ thread.id }}</span>
+          </div>
+          <div class="post-text">{{ thread.content|linebreaks }}</div>
+        </div>
       </div>
 
       {% for post in posts %}
       <div class="post">
-	{% if post.filepath %}
-	<img src="{{post.filepath}}" class="post-thumbnail" alt=""/>
-	{% endif %}
-	<div class="post-content">
-	  <div class="post-info">
-	    <b>
-	      <span class="post-title">{{post.title}};</span>
-	      <span class="post-author">By {% if post.author %}{{post.author}}{% else %}Anonymous{% endif %};</span>
-	    </b>
-	    <span class="post-date">Posted on {{post.date}};</span>
-	    <span class="post-id">Po. {{post.id}}</span>
-	  </div>
-	  <div class="post-text">{{post.content|linebreaks}}</div>
-	</div>
+        {% if post.file %}
+          <img src="{{ post.file.url }}" class="post-thumbnail" alt=""/>
+        {% endif %}
+        <div class="post-content">
+          <div class="post-info">
+            <b>
+              <span class="post-title">{% if post.title %}{{ post.title }};{% endif %}</span>
+              <span class="post-author">By {{ post.get_author_display }};</span>
+            </b>
+            <span class="post-date">Posted on {{ post.date }};</span>
+            <span class="post-id">No. {{ post.id }}</span>
+          </div>
+          <div class="post-text">{{ post.content|linebreaks }}</div>
+        </div>
       </div>
+      {% empty %}
+      <p class="no-posts">No replies yet.</p>
       {% endfor %}
 
     </div>
